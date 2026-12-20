@@ -1,5 +1,7 @@
 {
-  "description": "Explore a ceramic artist’s available work and past creations, learn about the artist, shop pieces, and get in touch through a polished online gallery.",
+  "title": "DOM Céramique — Céramique contemporaine à Montréal",
+  "description": "Découvrez les pièces en grès façonnées à la main par Dominique à Montréal : pièces uniques, petites séries et créations sur mesure.",
+  "language": "fr",
   "robots": {
     "index": false
   },
