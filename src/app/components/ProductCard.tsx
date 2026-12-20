@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { Product } from "../data";
 import { useSite } from "../context";
 
 export function ProductCard({ product, compact = false, allowRemove = false }: { product: Product; compact?: boolean; allowRemove?: boolean }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
   const { language, cart, addToCartWithFlight, removeFromCart, pendingAdds } = useSite();
   const added = cart.some((item) => item.id === product.id);
   const pending = pendingAdds.has(product.id);
@@ -52,28 +53,36 @@ export function ProductCard({ product, compact = false, allowRemove = false }: {
               : "Small batch"}
           {product.demo && (language === "fr" ? " · Démo" : " · Demo")}
         </span>
-        <button
-          type="button"
-          className={`absolute right-3 bottom-3 inline-flex min-h-11 items-stretch border border-[#a39d8a] text-sm text-linen focus-visible:ring-2 focus-visible:ring-linen ${added ? "bg-[#303b2f]" : "bg-ink"} ${pending || (added && !allowRemove) ? "cursor-default!" : "hover:bg-[#3a4337]"}`}
-          aria-label={added && allowRemove ? (language === "fr" ? `${action} : retirer ${name} du panier` : `${action}: remove ${name} from cart`) : `${action} — ${name}`}
-          aria-disabled={pending || (added && !allowRemove)}
-          aria-busy={pending}
-          onClick={(event) => {
-            if (pending) return;
-            if (added) {
-              if (allowRemove) removeFromCart(product.id);
-              return;
-            }
-            const origin = event.currentTarget.querySelector<HTMLElement>("[data-add-label]") ?? event.currentTarget;
-            addToCartWithFlight(product, origin);
-          }}
-        >
-          {allowRemove && <span aria-hidden="true" className={`grid w-11 place-items-center border-r border-linen/25 text-lg ${added ? "text-linen" : "text-[#999486]"}`}>−</span>}
-          <span data-add-label className="inline-flex min-w-24 items-center justify-between gap-2 px-3">
+        <div className="absolute right-3 bottom-3 inline-flex border border-[#a39d8a] bg-ink text-sm text-linen">
+          {allowRemove && (
+            <button
+              type="button"
+              className="grid min-h-11 min-w-11 place-items-center border-r border-linen/25 text-lg enabled:hover:bg-[#3a4337] disabled:cursor-not-allowed! disabled:bg-[#282a25] disabled:text-[#969387] focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-linen"
+              aria-label={language === "fr" ? `Retirer ${name} du panier` : `Remove ${name} from cart`}
+              disabled={!added}
+              onClick={() => {
+                removeFromCart(product.id);
+                addButton.current?.focus();
+              }}
+            >
+              <span aria-hidden="true">−</span>
+            </button>
+          )}
+          <button
+            ref={addButton}
+            type="button"
+            className={`inline-flex min-h-11 min-w-24 items-center justify-between gap-2 px-3 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-linen ${added ? "bg-[#303b2f]" : ""} ${added || pending ? "cursor-default!" : "hover:bg-[#3a4337]"}`}
+            aria-label={`${action} — ${name}`}
+            aria-disabled={added || pending}
+            aria-busy={pending}
+            onClick={(event) => {
+              if (!added && !pending) addToCartWithFlight(product, event.currentTarget);
+            }}
+          >
             {action}
             <span aria-hidden="true" className="text-base">{added ? "✓" : pending ? "" : "+"}</span>
-          </span>
-        </button>
+          </button>
+        </div>
       </div>
       <div className="product-meta">
         <div>
