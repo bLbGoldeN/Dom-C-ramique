@@ -40,12 +40,14 @@ export function ProductPage() {
             ← {fr ? "Retour à la boutique" : "Back to the shop"}
           </Link>
           <p className="eyebrow">
-            {product.series} · {product.id}
+            {product.series} · {product.id}{product.demo && (fr ? " · Démo" : " · Demo")}
           </p>
           <h1>{fr ? product.name : product.nameEn}</h1>
           <p className="product-price">{product.price} $ CAD</p>
           <p className="product-description">
-            {fr
+            {product.demo
+              ? (fr ? "Pièce fictive illustrée pour essayer la boutique. Elle n’est pas offerte à la vente." : "An illustrated sample for trying out the shop. It’s not available for purchase.")
+              : fr
               ? "Une pièce façonnée lentement, dont les légères variations de forme et d’émail témoignent du travail de la main."
               : "A slowly shaped piece whose subtle variations in form and glaze reveal the work of the hand."}
           </p>

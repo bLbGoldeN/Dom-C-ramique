@@ -1,14 +1,15 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { Product } from "../data";
 import { useSite } from "../context";
 
 export function ProductCard({ product, compact = false, allowRemove = false }: { product: Product; compact?: boolean; allowRemove?: boolean }) {
   const [imageFailed, setImageFailed] = useState(false);
-  const { language, cart, addToCart, removeFromCart } = useSite();
-  const addButton = useRef<HTMLButtonElement>(null);
+  const { language, cart, addToCartWithFlight, removeFromCart, pendingAdds } = useSite();
   const added = cart.some((item) => item.id === product.id);
+  const pending = pendingAdds.has(product.id);
   const name = language === "fr" ? product.name : product.nameEn;
+  const action = pending ? (language === "fr" ? "Ajout…" : "Adding…") : added ? (language === "fr" ? "Ajouté" : "Added") : language === "fr" ? "Ajouter" : "Add";
 
   if (compact) {
     return (
@@ -35,12 +36,11 @@ export function ProductCard({ product, compact = false, allowRemove = false }: {
     <article className="product-card">
       <div className="product-image-wrap">
         <Link to={`/catalogue/${product.id}`}>
-          <img
-            alt={`${name}, ${product.series}`}
-            className="product-image"
-            src={product.image}
-            style={{ objectPosition: product.position }}
-          />
+          {imageFailed ? (
+            <div className="grid h-full place-items-center bg-linen p-3 text-center text-sm text-ink">{language === "fr" ? "Photo indisponible" : "Photo unavailable"}</div>
+          ) : (
+            <img alt={`${name}, ${product.series}`} className="product-image" src={product.image} style={{ objectPosition: product.position }} loading="lazy" onError={() => setImageFailed(true)} />
+          )}
         </Link>
         <span className="product-status">
           {product.type === "unique"
@@ -50,31 +50,30 @@ export function ProductCard({ product, compact = false, allowRemove = false }: {
             : language === "fr"
               ? "Petite série"
               : "Small batch"}
+          {product.demo && (language === "fr" ? " · Démo" : " · Demo")}
         </span>
-        <div className={allowRemove ? "absolute right-3 bottom-3 flex gap-2" : undefined}>
-          {allowRemove && added && (
-            <button
-              type="button"
-              className="grid min-h-11 min-w-11 place-items-center border border-[#a39d8a] bg-ink text-xl text-linen hover:bg-[#30372e]"
-              aria-label={language === "fr" ? `Retirer ${name} du panier` : `Remove ${name} from cart`}
-              onClick={() => {
-                removeFromCart(product.id);
-                requestAnimationFrame(() => addButton.current?.focus());
-              }}
-            >
-              <span aria-hidden="true">−</span>
-            </button>
-          )}
-          <button
-            ref={addButton}
-            className={`quick-add ${added ? "is-added" : ""} ${allowRemove ? "static!" : ""}`}
-            disabled={added}
-            onClick={() => addToCart(product)}
-          >
-            {added ? (language === "fr" ? "Ajouté" : "Added") : language === "fr" ? "Ajouter" : "Add"}
-            <span>{added ? "✓" : "+"}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          className={`absolute right-3 bottom-3 inline-flex min-h-11 items-stretch border border-[#a39d8a] text-sm text-linen focus-visible:ring-2 focus-visible:ring-linen ${added ? "bg-[#303b2f]" : "bg-ink"} ${pending || (added && !allowRemove) ? "cursor-default!" : "hover:bg-[#3a4337]"}`}
+          aria-label={added && allowRemove ? (language === "fr" ? `${action} : retirer ${name} du panier` : `${action}: remove ${name} from cart`) : `${action} — ${name}`}
+          aria-disabled={pending || (added && !allowRemove)}
+          aria-busy={pending}
+          onClick={(event) => {
+            if (pending) return;
+            if (added) {
+              if (allowRemove) removeFromCart(product.id);
+              return;
+            }
+            const origin = event.currentTarget.querySelector<HTMLElement>("[data-add-label]") ?? event.currentTarget;
+            addToCartWithFlight(product, origin);
+          }}
+        >
+          {allowRemove && <span aria-hidden="true" className={`grid w-11 place-items-center border-r border-linen/25 text-lg ${added ? "text-linen" : "text-[#999486]"}`}>−</span>}
+          <span data-add-label className="inline-flex min-w-24 items-center justify-between gap-2 px-3">
+            {action}
+            <span aria-hidden="true" className="text-base">{added ? "✓" : pending ? "" : "+"}</span>
+          </span>
+        </button>
       </div>
       <div className="product-meta">
         <div>
