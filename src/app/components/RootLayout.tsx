@@ -122,10 +122,12 @@ function LayoutContent() {
           >
             {language === "fr" ? "EN" : "FR"}
           </button>
-          <button className="cart-button" onClick={() => setCartOpen(true)}>
-            <BagIcon />
+          <button className="cart-button" aria-label={`${t.cart} (${cart.length})`} onClick={() => setCartOpen(true)}>
+            <span data-cart-flight-target className="inline-flex" aria-hidden="true">
+              <BagIcon />
+            </span>
             <span className="cart-label">{t.cart}</span>
-            <span className="cart-count">{cart.length}</span>
+            <span className="cart-count" aria-live="polite" aria-atomic="true">{cart.length}</span>
           </button>
           <button aria-label="Menu" className="menu-button" onClick={() => setMenuOpen(true)}>
             <span />

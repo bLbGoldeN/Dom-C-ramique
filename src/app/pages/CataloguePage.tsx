@@ -4,15 +4,31 @@ import { ProductCard } from "../components/ProductCard";
 import { useSite } from "../context";
 import { products } from "../data";
 import { PageIntro } from "../components/PageIntro";
+import { shapes } from "../shapes";
+
+const sortOptions = [
+  ["featured", "En vedette", "Featured"],
+  ["newest", "Plus récentes", "Newest"],
+  ["price-asc", "Prix croissant", "Price: low to high"],
+  ["price-desc", "Prix décroissant", "Price: high to low"],
+  ["name", "Nom : A à Z", "Name: A to Z"],
+] as const;
 
 export function CataloguePage() {
-  const { language } = useSite();
-  const [filter, setFilter] = useState("all");
+  const { language, selectedShape, setSelectedShape } = useSite();
+  const [type, setType] = useState("all");
+  const [sort, setSort] = useState("featured");
   const [stuck, setStuck] = useState(false);
   const toolbar = useRef<HTMLDivElement>(null);
   const normalPosition = useRef<HTMLDivElement>(null);
   const fr = language === "fr";
-  const visible = filter === "all" ? products : products.filter((item) => item.type === filter);
+  const visible = products.filter((item) => (type === "all" || item.type === type) && (!selectedShape || item.shape === selectedShape));
+  if (sort === "price-asc") visible.sort((a, b) => a.price - b.price);
+  if (sort === "price-desc") visible.sort((a, b) => b.price - a.price);
+  if (sort === "newest") visible.sort((a, b) => b.id.localeCompare(a.id));
+  if (sort === "name") visible.sort((a, b) => (fr ? a.name : a.nameEn).localeCompare(fr ? b.name : b.nameEn, fr ? "fr-CA" : "en-CA"));
+  const selectClass = "min-h-11 w-full min-w-0 border border-linen/40 bg-ink px-2 text-sm text-linen focus-visible:ring-2 focus-visible:ring-linen sm:px-3";
+  const clearFilters = () => { setType("all"); setSelectedShape(null); };
 
   useEffect(() => {
     document.title = fr ? "Boutique — DOM Céramique" : "Shop — DOM Céramique";
@@ -47,7 +63,7 @@ export function CataloguePage() {
   }, []);
 
   return (
-    <main className="inner-page [&_.filter-group_button:not(.active):not(:hover)]:bg-ink!">
+    <main className="inner-page">
       <PageIntro
         eyebrow={fr ? "Boutique de l’atelier" : "Studio shop"}
         title={fr ? "Boutique en ligne" : "Online store"}
@@ -57,45 +73,57 @@ export function CataloguePage() {
           </Link>
         }
         description={fr
-          ? "Pièces uniques et petites séries façonnées dans l’atelier de Dominique. Chaque objet est photographié et inventorié individuellement."
-          : "One-of-a-kind pieces and small batches made in Dominique’s studio. Each piece is photographed and listed individually."}
+          ? "Explorez les pièces uniques et les petites séries de Dominique. Les pièces marquées « Démo » sont des exemples illustrés."
+          : "Explore Dominique’s one-of-a-kind pieces and small batches. Pieces marked “Demo” are illustrated samples."}
         scene="meditation" color="#554a34"
       />
 
       <section className="catalogue-body shop-surface section-padding">
         <div ref={normalPosition} aria-hidden="true" className="h-0" />
         <div ref={toolbar} className={`catalogue-toolbar sticky top-[var(--header-height)] z-30 flex-wrap gap-3 py-4 ${stuck ? "bg-ink! shadow-md" : "bg-transparent!"}`}>
-          <div className="filter-group min-w-0 flex-wrap" aria-label={fr ? "Filtrer les pièces" : "Filter pieces"}>
-            {[
-              ["all", fr ? "Tout" : "All"],
-              ["unique", fr ? "Pièces uniques" : "One of a kind"],
-              ["batch", fr ? "Petites séries" : "Small batches"],
-            ].map(([value, label]) => (
-              <button
-                className={`min-h-11 text-sm! ${filter === value ? "active" : ""}`}
-                aria-pressed={filter === value}
-                key={value}
-                onClick={() => setFilter(value)}
-              >
-                {label}
-              </button>
-            ))}
+          <div className="grid w-full min-w-0 grid-cols-2 gap-3 md:w-auto md:flex-1 md:grid-cols-[repeat(3,minmax(0,1fr))] lg:max-w-3xl">
+            <label className="grid min-w-0 gap-1 text-sm">
+              Type
+              <select className={selectClass} value={type} onChange={(event) => setType(event.target.value)}>
+                <option value="all">{fr ? "Tous les types" : "All types"}</option>
+                <option value="unique">{fr ? "Pièce unique" : "One of a kind"}</option>
+                <option value="batch">{fr ? "Petite série" : "Small batch"}</option>
+              </select>
+            </label>
+            <label className="grid min-w-0 gap-1 text-sm">
+              {fr ? "Forme" : "Shape"}
+              <select className={selectClass} value={selectedShape ?? ""} onChange={(event) => setSelectedShape(shapes.find((shape) => shape.id === event.target.value)?.id ?? null)}>
+                <option value="">{fr ? "Toutes les formes" : "All shapes"}</option>
+                {shapes.map(({ id, name }) => <option key={id} value={id}>{name[fr ? 0 : 1]}</option>)}
+              </select>
+            </label>
+            <label className="col-span-2 grid min-w-0 gap-1 text-sm md:col-span-1">
+              {fr ? "Trier par" : "Sort by"}
+              <select className={selectClass} value={sort} onChange={(event) => setSort(event.target.value)}>
+                {sortOptions.map(([id, labelFr, labelEn]) => <option key={id} value={id}>{fr ? labelFr : labelEn}</option>)}
+              </select>
+            </label>
           </div>
-          <p>
-            {visible.length} {fr ? "pièces" : "pieces"}
+          <p role="status">
+            {visible.length} {visible.length === 1 ? (fr ? "pièce" : "piece") : (fr ? "pièces" : "pieces")}
           </p>
         </div>
-        <div className="catalogue-grid">
+        {visible.length ? <div className="catalogue-grid">
           {visible.map((product) => (
             <ProductCard key={product.id} product={product} allowRemove />
           ))}
-        </div>
+        </div> : (
+          <div className="grid justify-items-start gap-3 border border-linen/25 p-6">
+            <p>{fr ? "Aucune pièce ne correspond à ces filtres." : "No pieces match these filters."}</p>
+            <button type="button" className="min-h-11 text-sm underline underline-offset-4" onClick={clearFilters}>{fr ? "Effacer les filtres" : "Clear filters"}</button>
+          </div>
+        )}
         <div className="catalogue-note">
           <span>DOM Céramique · Montréal</span>
           <p>
             {fr
-              ? "Toutes les pièces sont prêtes à être expédiées au Canada ou récupérées gratuitement à l’atelier."
-              : "All pieces are ready to ship within Canada or be picked up at the studio free of charge."}
+              ? "Les pièces marquées « Démo » sont des exemples fictifs. Le paiement est simulé. Pour les pièces en vente, la livraison est offerte au Canada et la cueillette à l’atelier est gratuite."
+              : "Pieces marked “Demo” are fictional examples. Checkout is simulated. For pieces offered for sale, shipping is available within Canada and studio pickup is free."}
           </p>
         </div>
       </section>
