@@ -1,0 +1,10 @@
+{
+  "description": "Explore a ceramic artist’s available work and past creations, learn about the artist, shop pieces, and get in touch through a polished online gallery.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
