@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { SiteProvider, useSite } from "../context";
 import { Arrow, BagIcon, CloseIcon, SmallSymbol } from "./Icons";
+import { CONTACT_EMAIL } from "../shop";
 
 const labels = {
   fr: {
@@ -13,7 +14,7 @@ const labels = {
     cart: "Panier",
     close: "Fermer",
     empty: "Votre panier est encore vide.",
-    emptyBody: "La boutique est en mode démo : aucune pièce ne sera réservée.",
+    emptyBody: "Ajoutez une pièce de la boutique pour commencer votre commande.",
     browse: "Visiter la boutique",
     subtotal: "Sous-total",
     checkout: "Passer à la caisse",
@@ -35,7 +36,7 @@ const labels = {
     cart: "Cart",
     close: "Close",
     empty: "Your cart is still empty.",
-    emptyBody: "The shop is in demo mode: no pieces will be reserved.",
+    emptyBody: "Add a piece from the shop to start your order.",
     browse: "Visit the shop",
     subtotal: "Subtotal",
     checkout: "Proceed to checkout",
@@ -51,7 +52,7 @@ const labels = {
 };
 
 function LayoutContent() {
-  const { language, setLanguage, cart, removeFromCart, cartOpen, setCartOpen } = useSite();
+  const { language, setLanguage, cart, quantities, cartCount, removeFromCart, setQuantity, unitsAvailable, cartOpen, setCartOpen } = useSite();
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const t = labels[language];
@@ -122,12 +123,12 @@ function LayoutContent() {
           >
             {language === "fr" ? "EN" : "FR"}
           </button>
-          <button className="cart-button" aria-label={`${t.cart} (${cart.length})`} onClick={() => setCartOpen(true)}>
+          <button className="cart-button" aria-label={`${t.cart} (${cartCount})`} onClick={() => setCartOpen(true)}>
             <span data-cart-flight-target className="inline-flex" aria-hidden="true">
               <BagIcon />
             </span>
             <span className="cart-label">{t.cart}</span>
-            <span className="cart-count" aria-live="polite" aria-atomic="true">{cart.length}</span>
+            <span className="cart-count" aria-live="polite" aria-atomic="true">{cartCount}</span>
           </button>
           <button aria-label="Menu" className="menu-button" onClick={() => setMenuOpen(true)}>
             <span />
@@ -154,7 +155,7 @@ function LayoutContent() {
           </div>
           <div>
             <p>{t.reach}</p>
-            <a href="mailto:bonjour@atelierdpi.ca">{t.email}</a>
+            <a href={`mailto:${CONTACT_EMAIL}`}>{t.email}</a>
             <Link to="/contact">{t.contact}</Link>
             <Link to="/contact">{t.commissions}</Link>
           </div>
@@ -235,7 +236,14 @@ function LayoutContent() {
                       {item.series} · {item.id}
                     </p>
                     <h3>{language === "fr" ? item.name : item.nameEn}</h3>
-                    <span>{item.price} $ CAD</span>
+                    <span>{item.price} $ CAD{quantities[item.id] > 1 ? ` × ${quantities[item.id]}` : ""}</span>
+                    {item.type === "batch" && (
+                      <div className="cart-qty" role="group" aria-label={language === "fr" ? `Quantité : ${item.name}` : `Quantity: ${item.nameEn}`}>
+                        <button type="button" aria-label={language === "fr" ? "Une pièce de moins" : "One fewer"} disabled={quantities[item.id] <= 1} onClick={() => setQuantity(item.id, quantities[item.id] - 1)}>−</button>
+                        <output aria-live="polite">{quantities[item.id]}</output>
+                        <button type="button" aria-label={language === "fr" ? "Une pièce de plus" : "One more"} disabled={quantities[item.id] >= Math.min(item.stock, unitsAvailable(item))} onClick={() => setQuantity(item.id, quantities[item.id] + 1)}>+</button>
+                      </div>
+                    )}
                     <button onClick={() => removeFromCart(item.id)}>{t.remove}</button>
                   </div>
                 </div>
@@ -244,7 +252,7 @@ function LayoutContent() {
             <div className="cart-summary">
               <div>
                 <span>{t.subtotal}</span>
-                <strong>{cart.reduce((sum, item) => sum + item.price, 0)} $ CAD</strong>
+                <strong>{cart.reduce((sum, item) => sum + item.price * quantities[item.id], 0)} $ CAD</strong>
               </div>
               <p>{t.shipping}</p>
               <Link className="button button-dark" to="/checkout">

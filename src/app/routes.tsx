@@ -7,6 +7,7 @@ import { ContactPage } from "./pages/ContactPage";
 import { HomePage } from "./pages/HomePage";
 import { InformationPage } from "./pages/InformationPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { OrderConfirmedPage } from "./pages/OrderConfirmedPage";
 import { PortfolioPage } from "./pages/PortfolioPage";
 import { ProductPage } from "./pages/ProductPage";
 
@@ -23,6 +24,7 @@ export const router = createBrowserRouter([
       { path: "contact", Component: ContactPage },
       { path: "informations", Component: InformationPage },
       { path: "checkout", Component: CheckoutPage },
+      { path: "commande/confirmee", Component: OrderConfirmedPage },
       { path: "*", Component: NotFoundPage },
     ],
   },

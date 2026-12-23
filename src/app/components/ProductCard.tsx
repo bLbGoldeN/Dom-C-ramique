@@ -6,11 +6,17 @@ import { useSite } from "../context";
 export function ProductCard({ product, compact = false, allowRemove = false }: { product: Product; compact?: boolean; allowRemove?: boolean }) {
   const [imageFailed, setImageFailed] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
-  const { language, cart, addToCartWithFlight, removeFromCart, pendingAdds } = useSite();
+  const { language, cart, addToCartWithFlight, removeFromCart, pendingAdds, unavailableReason } = useSite();
+  const reason = unavailableReason(product);
   const added = cart.some((item) => item.id === product.id);
   const pending = pendingAdds.has(product.id);
   const name = language === "fr" ? product.name : product.nameEn;
-  const action = pending ? (language === "fr" ? "Ajout…" : "Adding…") : added ? (language === "fr" ? "Ajouté" : "Added") : language === "fr" ? "Ajouter" : "Add";
+  const reasonLabel = {
+    demo: language === "fr" ? "Exemple" : "Example",
+    sold: language === "fr" ? "Vendu" : "Sold",
+    reserved: language === "fr" ? "Réservée" : "Reserved",
+  };
+  const action = reason ? reasonLabel[reason] : pending ? (language === "fr" ? "Ajout…" : "Adding…") : added ? (language === "fr" ? "Ajouté" : "Added") : language === "fr" ? "Ajouter" : "Add";
 
   if (compact) {
     return (
@@ -71,16 +77,16 @@ export function ProductCard({ product, compact = false, allowRemove = false }: {
           <button
             ref={addButton}
             type="button"
-            className={`inline-flex min-h-11 min-w-24 items-center justify-between gap-2 px-3 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-linen ${added ? "bg-[#303b2f]" : ""} ${added || pending ? "cursor-default!" : "hover:bg-[#3a4337]"}`}
+            className={`inline-flex min-h-11 min-w-24 items-center justify-between gap-2 px-3 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-linen ${added ? "bg-[#303b2f]" : ""} ${added || pending || reason ? "cursor-default!" : "hover:bg-[#3a4337]"} ${reason ? "bg-[#282a25] text-[#969387]" : ""}`}
             aria-label={`${action} — ${name}`}
-            aria-disabled={added || pending}
+            aria-disabled={added || pending || !!reason}
             aria-busy={pending}
             onClick={(event) => {
-              if (!added && !pending) addToCartWithFlight(product, event.currentTarget);
+              if (!added && !pending && !reason) addToCartWithFlight(product, event.currentTarget);
             }}
           >
             {action}
-            <span aria-hidden="true" className="text-base">{added ? "✓" : pending ? "" : "+"}</span>
+            <span aria-hidden="true" className="text-base">{added ? "✓" : pending || reason ? "" : "+"}</span>
           </button>
         </div>
       </div>
