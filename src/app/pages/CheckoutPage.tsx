@@ -1,29 +1,74 @@
 import { FormEvent, useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Arrow, BagIcon } from "../components/Icons";
 import { useSite } from "../context";
 import { TinyAccents } from "../components/TinyAccents";
+import { SHIPPING } from "../shop";
 
 export function CheckoutPage() {
-  const { language, cart } = useSite();
-  const [step, setStep] = useState(1);
+  const { language, cart, quantities, clientId, unavailableReason, refreshAvailability } = useSite();
   const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">("delivery");
-  const [complete, setComplete] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [params] = useSearchParams();
   const fr = language === "fr";
-  const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
-  const shipping = fulfillment === "delivery" ? 18 : 0;
-  const taxes = Math.round((subtotal + shipping) * 0.14975 * 100) / 100;
+  const subtotal = cart.reduce((sum, item) => sum + item.price * quantities[item.id], 0);
+  const blocked = cart.filter((item) => unavailableReason(item));
+  const fromPrice = Math.min(...Object.values(SHIPPING.ratesCents)) / 100;
 
   useEffect(() => {
     document.title = fr ? "Paiement — DOM Céramique" : "Checkout — DOM Céramique";
   }, [fr]);
 
-  const next = (event: FormEvent) => {
+  useEffect(() => {
+    void refreshAvailability();
+  }, [refreshAvailability]);
+
+  // Si le visiteur revient en arrière depuis Stripe, le bouton doit redevenir actif.
+  useEffect(() => {
+    const reset = () => setBusy(false);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+
+  const pay = async (event: FormEvent) => {
     event.preventDefault();
-    setStep((current) => Math.min(3, current + 1));
+    if (busy || blocked.length > 0) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: cart.map((item) => ({ id: item.id, qty: quantities[item.id] })),
+          fulfillment,
+          language,
+          clientId,
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { url?: string };
+      if (response.ok && data.url) {
+        window.location.assign(data.url);
+        return;
+      }
+      if (response.status === 409) {
+        await refreshAvailability();
+        setError(fr
+          ? "Une pièce de votre panier n’est plus disponible. Retirez-la pour continuer."
+          : "A piece in your cart is no longer available. Remove it to continue.");
+      } else {
+        setError(fr
+          ? "Le paiement n’a pas pu démarrer. Réessayez dans un instant ou écrivez-nous."
+          : "Payment couldn’t start. Try again in a moment or write to us.");
+      }
+    } catch {
+      setError(fr ? "Connexion impossible. Vérifiez votre réseau et réessayez." : "Couldn’t connect. Check your network and try again.");
+    }
+    setBusy(false);
   };
 
-  if (cart.length === 0 && !complete) {
+  if (cart.length === 0) {
     return (
       <main className="checkout-page empty-checkout">
         <div><TinyAccents /></div>
@@ -44,25 +89,6 @@ export function CheckoutPage() {
     );
   }
 
-  if (complete) {
-    return (
-      <main className="checkout-page checkout-complete">
-        <div><TinyAccents /></div>
-        <p className="eyebrow">{fr ? "Commande simulée" : "Simulated order"}</p>
-        <h1>{fr ? "Simulation terminée." : "Simulation complete."}</h1>
-        <p>
-          {fr
-            ? "Aucun paiement n’a été effectué et aucune pièce n’a été réservée."
-            : "No payment was made and no pieces were reserved."}
-        </p>
-        <Link className="button button-light" to="/">
-          {fr ? "Retour à l’accueil" : "Return home"}
-          <Arrow />
-        </Link>
-      </main>
-    );
-  }
-
   return (
     <main className="checkout-page">
       <header className="checkout-header">
@@ -70,7 +96,7 @@ export function CheckoutPage() {
           <strong>DOM</strong>
           <span className="mt-2">Céramique</span>
         </Link>
-        <p>{fr ? "Paiement simulé" : "Simulated checkout"}</p>
+        <p>{fr ? "Paiement sécurisé par Stripe" : "Secure payment by Stripe"}</p>
       </header>
       <div className="checkout-layout">
         <div className="checkout-form-column">
@@ -78,177 +104,86 @@ export function CheckoutPage() {
           <Link className="back-link" to="/catalogue">
             ← {fr ? "Continuer mes achats" : "Continue shopping"}
           </Link>
-          <div
-            className="checkout-steps"
-            aria-label={fr ? "Progression du paiement" : "Checkout progress"}
-          >
-            {[
-              fr ? "Coordonnées" : "Contact",
-              fr ? "Réception" : "Fulfillment",
-              fr ? "Paiement" : "Payment",
-            ].map((label, index) => (
-              <div className={step >= index + 1 ? "active" : ""} key={label}>
-                <span>{index + 1}</span>
-                <p>{label}</p>
-              </div>
-            ))}
-          </div>
 
-          {step === 1 && (
-            <form className="checkout-form" onSubmit={next}>
-              <p className="eyebrow">01 · {fr ? "Coordonnées" : "Contact"}</p>
-              <h1>{fr ? "Où peut-on vous joindre?" : "How can we reach you?"}</h1>
-              <label>
-                {fr ? "Adresse courriel" : "Email address"}
-                <input required type="email" placeholder="dominique@exemple.ca" />
+          <form className="checkout-form" onSubmit={pay}>
+            <p className="eyebrow">{fr ? "Mode de réception" : "Fulfillment method"}</p>
+            <h1>
+              {fr
+                ? "Comment souhaitez-vous recevoir votre pièce?"
+                : "How would you like to receive your piece?"}
+            </h1>
+            {params.get("annule") && !error && (
+              <p className="text-sm leading-7" role="status">
+                {fr ? "Le paiement a été annulé. Votre panier est conservé." : "Payment was cancelled. Your cart has been kept."}
+              </p>
+            )}
+            <div className="fulfillment-options">
+              <label className={fulfillment === "delivery" ? "selected" : ""}>
+                <input
+                  checked={fulfillment === "delivery"}
+                  name="fulfillment"
+                  onChange={() => setFulfillment("delivery")}
+                  type="radio"
+                />
+                <span>
+                  <strong>{fr ? "Livraison au Canada" : "Shipping within Canada"}</strong>
+                  <small>
+                    {fr
+                      ? `À partir de ${fromPrice} $ · ${SHIPPING.minBusinessDays} à ${SHIPPING.maxBusinessDays} jours ouvrables`
+                      : `From $${fromPrice} · ${SHIPPING.minBusinessDays}–${SHIPPING.maxBusinessDays} business days`}
+                  </small>
+                </span>
               </label>
-              <div className="field-row">
-                <label>
-                  {fr ? "Prénom" : "First name"}
-                  <input required />
-                </label>
-                <label>
-                  {fr ? "Nom" : "Last name"}
-                  <input required />
-                </label>
-              </div>
-              <label className="check-label">
-                <input type="checkbox" />{" "}
-                {fr ? "M’aviser des prochaines collections" : "Notify me about future collections"}
+              <label className={fulfillment === "pickup" ? "selected" : ""}>
+                <input
+                  checked={fulfillment === "pickup"}
+                  name="fulfillment"
+                  onChange={() => setFulfillment("pickup")}
+                  type="radio"
+                />
+                <span>
+                  <strong>{fr ? "Cueillette à l’atelier" : "Studio pickup"}</strong>
+                  <small>
+                    {fr
+                      ? "Gratuite · Sur rendez-vous à Montréal"
+                      : "Free · By appointment in Montréal"}
+                  </small>
+                </span>
               </label>
-              <button className="button button-dark" type="submit">
-                {fr ? "Continuer" : "Continue"}
+            </div>
+            <div className="pickup-info">
+              <p>
+                {fulfillment === "delivery"
+                  ? fr
+                    ? "Vous saisirez votre adresse de livraison sur la page de paiement. Le tarif exact y sera affiché."
+                    : "You’ll enter your shipping address on the payment page, where the exact rate is shown."
+                  : fr
+                    ? "L’adresse de l’atelier et l’heure de cueillette vous seront communiquées par courriel après le paiement."
+                    : "The studio address and pickup time will be sent to you by email after payment."}
+              </p>
+            </div>
+            {blocked.length > 0 && (
+              <p className="text-sm leading-7" role="alert">
+                {fr ? "Pièce non disponible dans votre panier : " : "Unavailable piece in your cart: "}
+                {blocked.map((item) => (fr ? item.name : item.nameEn)).join(", ")}.{" "}
+                {fr ? "Retirez-la pour continuer." : "Remove it to continue."}
+              </p>
+            )}
+            {error && (
+              <p className="text-sm leading-7" role="alert">{error}</p>
+            )}
+            <div className="form-actions">
+              <button className="button button-dark" type="submit" disabled={busy || blocked.length > 0}>
+                {busy ? (fr ? "Redirection…" : "Redirecting…") : fr ? "Payer avec Stripe" : "Pay with Stripe"}
                 <Arrow />
               </button>
-            </form>
-          )}
-
-          {step === 2 && (
-            <form className="checkout-form" onSubmit={next}>
-              <p className="eyebrow">02 · {fr ? "Mode de réception" : "Fulfillment method"}</p>
-              <h1>
-                {fr
-                  ? "Comment souhaitez-vous recevoir votre pièce?"
-                  : "How would you like to receive your piece?"}
-              </h1>
-              <div className="fulfillment-options">
-                <label className={fulfillment === "delivery" ? "selected" : ""}>
-                  <input
-                    checked={fulfillment === "delivery"}
-                    name="fulfillment"
-                    onChange={() => setFulfillment("delivery")}
-                    type="radio"
-                  />
-                  <span>
-                    <strong>{fr ? "Livraison au Canada" : "Shipping within Canada"}</strong>
-                    <small>
-                      {fr
-                        ? "À partir de 18 $ · 3 à 7 jours ouvrables"
-                        : "From $18 · 3–7 business days"}
-                    </small>
-                  </span>
-                </label>
-                <label className={fulfillment === "pickup" ? "selected" : ""}>
-                  <input
-                    checked={fulfillment === "pickup"}
-                    name="fulfillment"
-                    onChange={() => setFulfillment("pickup")}
-                    type="radio"
-                  />
-                  <span>
-                    <strong>{fr ? "Cueillette à l’atelier" : "Studio pickup"}</strong>
-                    <small>
-                      {fr
-                        ? "Gratuite · Sur rendez-vous à Montréal"
-                        : "Free · By appointment in Montréal"}
-                    </small>
-                  </span>
-                </label>
-              </div>
-              {fulfillment === "delivery" ? (
-                <div className="address-fields">
-                  <label>
-                    {fr ? "Adresse" : "Address"}
-                    <input required />
-                  </label>
-                  <label>
-                    {fr ? "Appartement, unité (optionnel)" : "Apartment, unit (optional)"}
-                    <input />
-                  </label>
-                  <div className="field-row">
-                    <label>
-                      {fr ? "Ville" : "City"}
-                      <input required />
-                    </label>
-                    <label>
-                      {fr ? "Province" : "Province"}
-                      <select defaultValue="QC">
-                        <option>QC</option>
-                        <option>ON</option>
-                        <option>BC</option>
-                        <option>AB</option>
-                        <option>NS</option>
-                        <option>NB</option>
-                      </select>
-                    </label>
-                  </div>
-                  <label>
-                    {fr ? "Code postal" : "Postal code"}
-                    <input required placeholder="H2X 1Y4" />
-                  </label>
-                </div>
-              ) : (
-                <div className="pickup-info">
-                  <p className="eyebrow">
-                    DOM Céramique · Montréal
-                  </p>
-                  <p>
-                    {fr
-                      ? "L’adresse complète et un lien pour choisir une plage horaire seront envoyés après le paiement."
-                      : "The full address and a link to choose a pickup time will be sent after payment."}
-                  </p>
-                </div>
-              )}
-              <div className="form-actions">
-                <button className="back-button" onClick={() => setStep(1)} type="button">
-                  {fr ? "Retour" : "Back"}
-                </button>
-                <button className="button button-dark" type="submit">
-                  {fr ? "Continuer au paiement" : "Continue to payment"}
-                  <Arrow />
-                </button>
-              </div>
-            </form>
-          )}
-
-          {step === 3 && (
-            <form
-              className="checkout-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                setComplete(true);
-              }}
-            >
-              <p className="eyebrow">03 · {fr ? "Paiement" : "Payment"}</p>
-              <h1>{fr ? "Simuler le paiement" : "Simulate payment"}</h1>
-              <p className="text-sm leading-7">
-                {fr
-                  ? "Aucune carte n’est requise. Aucun montant ne sera débité."
-                  : "No card is required and you won’t be charged."}
-              </p>
-              <div className="form-actions">
-                <button className="back-button" onClick={() => setStep(2)} type="button">
-                  {fr ? "Retour" : "Back"}
-                </button>
-                <button className="button button-dark" type="submit">
-                  {fr
-                    ? "Terminer la simulation"
-                    : "Finish simulation"}
-                  <Arrow />
-                </button>
-              </div>
-            </form>
-          )}
+            </div>
+            <p className="text-sm leading-7">
+              {fr
+                ? "Vous serez redirigé vers la page de paiement sécurisée de Stripe. Courriel, adresse et carte y sont saisis ; l’atelier ne voit jamais votre numéro de carte."
+                : "You’ll be redirected to Stripe’s secure payment page. Email, address and card are entered there; the studio never sees your card number."}
+            </p>
+          </form>
         </div>
 
         <aside className="order-summary">
@@ -260,7 +195,10 @@ export function CheckoutPage() {
                 <div>
                   <p>{item.id}</p>
                   <h2>{fr ? item.name : item.nameEn}</h2>
-                  <span>{item.price.toFixed(2)} $</span>
+                  <span>
+                    {(item.price * quantities[item.id]).toFixed(2)} $
+                    {quantities[item.id] > 1 ? ` (${quantities[item.id]} × ${item.price.toFixed(2)} $)` : ""}
+                  </span>
                 </div>
               </div>
             ))}
@@ -268,25 +206,17 @@ export function CheckoutPage() {
           <dl className="summary-totals">
             <div>
               <dt>{fr ? "Sous-total" : "Subtotal"}</dt>
-              <dd>{subtotal.toFixed(2)} $</dd>
+              <dd>{subtotal.toFixed(2)} $ CAD</dd>
             </div>
             <div>
               <dt>{fr ? "Livraison" : "Shipping"}</dt>
-              <dd>{shipping === 0 ? (fr ? "Gratuite" : "Free") : `${shipping.toFixed(2)} $`}</dd>
-            </div>
-            <div>
-              <dt>{fr ? "Taxes estimées" : "Estimated taxes"}</dt>
-              <dd>{taxes.toFixed(2)} $</dd>
-            </div>
-            <div className="summary-total">
-              <dt>Total</dt>
-              <dd>{(subtotal + shipping + taxes).toFixed(2)} $ CAD</dd>
+              <dd>{fulfillment === "pickup" ? (fr ? "Gratuite" : "Free") : fr ? "Calculée au paiement" : "Calculated at payment"}</dd>
             </div>
           </dl>
           <p className="summary-note">
             {fr
-              ? "Total indicatif. Cette simulation ne réserve aucune pièce."
-              : "Estimated total. This simulation does not reserve any pieces."}
+              ? "Le total final, avec la livraison et les taxes applicables s’il y a lieu, s’affiche sur la page de paiement."
+              : "The final total, including shipping and any applicable taxes, is shown on the payment page."}
           </p>
         </aside>
       </div>

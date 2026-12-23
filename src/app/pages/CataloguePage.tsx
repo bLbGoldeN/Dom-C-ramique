@@ -73,8 +73,8 @@ export function CataloguePage() {
           </Link>
         }
         description={fr
-          ? "Explorez les pièces uniques et les petites séries de Dominique. Les pièces marquées « Démo » sont des exemples illustrés."
-          : "Explore Dominique’s one-of-a-kind pieces and small batches. Pieces marked “Demo” are illustrated samples."}
+          ? "Explorez les pièces uniques et les petites séries de Dominique. Les pièces marquées « Démo » sont des exemples illustrés, non offertes à la vente."
+          : "Explore Dominique’s one-of-a-kind pieces and small batches. Pieces marked “Demo” are illustrated samples, not for sale."}
         scene="meditation" color="#554a34"
       />
 
@@ -122,8 +122,8 @@ export function CataloguePage() {
           <span>DOM Céramique · Montréal</span>
           <p>
             {fr
-              ? "Les pièces marquées « Démo » sont des exemples fictifs. Le paiement est simulé. Pour les pièces en vente, la livraison est offerte au Canada et la cueillette à l’atelier est gratuite."
-              : "Pieces marked “Demo” are fictional examples. Checkout is simulated. For pieces offered for sale, shipping is available within Canada and studio pickup is free."}
+              ? "Les pièces marquées « Démo » sont des exemples fictifs, non offertes à la vente. Pour les pièces en vente, la livraison est offerte au Canada et la cueillette à l’atelier est gratuite. Le paiement est sécurisé par Stripe."
+              : "Pieces marked “Demo” are fictional examples, not for sale. For pieces offered for sale, shipping is available within Canada and studio pickup is free. Payment is securely handled by Stripe."}
           </p>
         </div>
       </section>

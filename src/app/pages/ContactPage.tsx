@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { CONTACT_EMAIL } from "../shop";
 import { useSite } from "../context";
 import { Arrow } from "../components/Icons";
 import { PageIntro } from "../components/PageIntro";
@@ -46,8 +47,8 @@ export function ContactPage() {
         <div className="mb-16 grid gap-8 border-b border-linen/25 pb-12 lg:grid-cols-2">
           <div>
             <p className="mb-4 text-sm uppercase tracking-widest">{fr ? "Écrivez-nous" : "Write to us"}</p>
-            <a className="inline-flex min-h-11 max-w-full items-center gap-4 break-all font-['Newsreader'] text-3xl underline decoration-1 underline-offset-8 focus-visible:ring-2 md:text-4xl" href="mailto:bonjour@atelierdpi.ca">
-              bonjour@atelierdpi.ca <Arrow />
+            <a className="inline-flex min-h-11 max-w-full items-center gap-4 break-all font-['Newsreader'] text-3xl underline decoration-1 underline-offset-8 focus-visible:ring-2 md:text-4xl" href={`mailto:${CONTACT_EMAIL}`}>
+              {CONTACT_EMAIL} <Arrow />
             </a>
           </div>
           <p className="max-w-md text-sm leading-7 lg:justify-self-end">{fr
@@ -60,7 +61,7 @@ export function ContactPage() {
               <span className="mb-6 text-xs tracking-widest">0{index + 1}</span>
               <h2 className="mb-5 font-['Newsreader'] text-3xl">{topic.title}</h2>
               <p className="mb-8 text-sm leading-7">{topic.body}</p>
-              <a className="mt-auto inline-flex min-h-11 items-center gap-6 border-b border-linen/60 text-sm focus-visible:ring-2" href={`mailto:bonjour@atelierdpi.ca?subject=${encodeURIComponent(topic.subject)}`}>
+              <a className="mt-auto inline-flex min-h-11 items-center gap-6 border-b border-linen/60 text-sm focus-visible:ring-2" href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(topic.subject)}`}>
                 {fr ? "Parlons-en" : "Let’s talk"} <Arrow />
               </a>
             </article>

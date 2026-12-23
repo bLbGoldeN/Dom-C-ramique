@@ -9,7 +9,7 @@ import { TinyAccents } from "../components/TinyAccents";
 
 export function ProductPage() {
   const { productId } = useParams();
-  const { language, cart, addToCart, setCartOpen } = useSite();
+  const { language, cart, addToCart, setCartOpen, unavailableReason } = useSite();
   const product = products.find((item) => item.id === productId);
   const fr = language === "fr";
 
@@ -19,6 +19,12 @@ export function ProductPage() {
 
   if (!product) return <NotFoundPage />;
   const added = cart.some((item) => item.id === product.id);
+  const reason = unavailableReason(product);
+  const reasonLabel = {
+    demo: fr ? "Pièce d’exemple, non offerte à la vente" : "Example piece, not for sale",
+    sold: fr ? "Vendu" : "Sold",
+    reserved: fr ? "Réservée, paiement en cours" : "Reserved, payment in progress",
+  };
 
   return (
     <main className="inner-page product-page">
@@ -78,20 +84,22 @@ export function ProductPage() {
             </div>
           </dl>
           <button
-            className={added ? "button button-dark is-added" : "button button-dark"}
-            disabled={added}
+            className={added || reason ? "button button-dark is-added" : "button button-dark"}
+            disabled={added || !!reason}
             onClick={() => {
               addToCart(product);
               setCartOpen(true);
             }}
           >
-            {added
-              ? fr
-                ? "Dans votre panier"
-                : "In your cart"
-              : fr
-                ? "Ajouter au panier"
-                : "Add to cart"}
+            {reason
+              ? reasonLabel[reason]
+              : added
+                ? fr
+                  ? "Dans votre panier"
+                  : "In your cart"
+                : fr
+                  ? "Ajouter au panier"
+                  : "Add to cart"}
             <Arrow />
           </button>
           <div className="fulfillment-note">
